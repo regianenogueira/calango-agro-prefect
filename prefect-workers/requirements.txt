@@ -1,0 +1,5 @@
+# prefect ja vem instalado na imagem base prefecthq/prefect:3.7.6-python3.12
+# Aqui ficam apenas as dependencias extras dos flows.
+requests
+# Dados de fuso horario (America/Sao_Paulo) para o zoneinfo.
+tzdata

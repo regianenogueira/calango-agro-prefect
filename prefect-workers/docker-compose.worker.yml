@@ -1,0 +1,29 @@
+# Workers: executam os flows. Não orquestram nem agendam.
+#
+# Subir 3 workers:
+#   docker compose -f docker-compose.worker.yml up -d --build --scale prefect-worker=3
+#
+# Registrar os deployments (dentro da imagem):
+#   docker compose -f docker-compose.worker.yml run --rm prefect-worker python deploy.py
+#
+# Nome do projeto: os containers se chamam calango-workers-prefect-worker-1, -2, -3.
+name: calango-workers
+
+services:
+  prefect-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+
+    # Endereço do server visto de DENTRO do container: "localhost" seria o
+    # próprio container; host.docker.internal é a sua máquina.
+    environment:
+      PREFECT_API_URL: http://host.docker.internal:4200/api
+
+    restart: unless-stopped
+
+    # Sem container_name: obrigatório para o --scale funcionar.
+
+    # No Linux, host.docker.internal precisa desta entrada (Mac/Windows já têm).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

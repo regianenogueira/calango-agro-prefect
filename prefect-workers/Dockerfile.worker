@@ -1,0 +1,16 @@
+# Imagem dos workers: Python + Prefect + dependências + o CÓDIGO DOS FLOWS.
+# Mesma versão do server: versões diferentes podem ser incompatíveis.
+FROM prefecthq/prefect:3.7.6-python3.12
+
+WORKDIR /opt/prefect
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# O código dos flows e a carteira vão DENTRO da imagem.
+COPY flows/ ./flows/
+COPY carteira.csv .
+COPY deploy.py .
+
+# O container sobe como worker escutando o pool "calango-agro".
+CMD ["prefect", "worker", "start", "--pool", "calango-agro"]

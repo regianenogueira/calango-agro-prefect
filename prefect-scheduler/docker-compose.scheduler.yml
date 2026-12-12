@@ -1,0 +1,64 @@
+# SERVER do Prefect (API + UI + agendador) com Postgres e criação do work pool.
+# Orquestra; NÃO executa código de flow (isso é dos workers).
+#
+# Subir:   docker compose -f docker-compose.scheduler.yml up -d
+# UI:      http://localhost:4200
+# Parar:   docker compose -f docker-compose.scheduler.yml down      (mantém o banco)
+
+name: calango-scheduler
+
+services:
+
+  # Banco de metadados do Prefect (runs, deployments, Blocks, Variables, Automations).
+  # Credenciais lidas do arquivo .env (copie de .env.example).
+  postgres:
+    image: postgres:16-alpine
+    container_name: calango-postgres
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - calango_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  prefect-server:
+    image: prefecthq/prefect:3.7.6-python3.12
+    container_name: calango-prefect-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      PREFECT_SERVER_API_HOST: "0.0.0.0"
+      PREFECT_UI_API_URL: "http://localhost:4200/api"
+    command: prefect server start --host 0.0.0.0
+    ports:
+      - "4200:4200"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Roda uma vez, cria o work pool "calango-agro" e termina (Exited 0).
+  prefect-init:
+    image: prefecthq/prefect:3.7.6-python3.12
+    container_name: calango-prefect-init
+    restart: "no"
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+    environment:
+      PREFECT_API_URL: "http://prefect-server:4200/api"
+    command: >
+      bash -c "
+        prefect work-pool create calango-agro --type process --overwrite ||
+        echo 'pool ja existe, seguindo'
+      "
+
+volumes:
+  calango_postgres:
